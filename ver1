@@ -1,0 +1,330 @@
+"use client";
+
+import { useState } from "react";
+import { Line } from "react-chartjs-2";
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  Title,
+  Tooltip,
+  Legend,
+  Filler
+} from "chart.js";
+
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  Title,
+  Tooltip,
+  Legend,
+  Filler
+);
+
+interface EducationCosts {
+  tuition: number;
+  living: number;
+}
+
+interface CountryData {
+  name: string;
+  currency: string;
+  exchangeRate: number;
+  costs: {
+    graduation: EducationCosts;
+    masters: EducationCosts;
+    phd: EducationCosts;
+  };
+}
+
+const countries: Record<string, CountryData> = {
+  usa: {
+    name: "USA",
+    currency: "USD",
+    exchangeRate: 0.012,
+    costs: {
+      graduation: { tuition: 35000, living: 15000 },
+      masters: { tuition: 45000, living: 18000 },
+      phd: { tuition: 50000, living: 20000 }
+    }
+  },
+  uk: {
+    name: "UK",
+    currency: "GBP",
+    exchangeRate: 0.0095,
+    costs: {
+      graduation: { tuition: 25000, living: 12000 },
+      masters: { tuition: 30000, living: 14000 },
+      phd: { tuition: 35000, living: 16000 }
+    }
+  },
+  canada: {
+    name: "Canada",
+    currency: "CAD",
+    exchangeRate: 0.017,
+    costs: {
+      graduation: { tuition: 28000, living: 13000 },
+      masters: { tuition: 35000, living: 15000 },
+      phd: { tuition: 40000, living: 17000 }
+    }
+  },
+  australia: {
+    name: "Australia",
+    currency: "AUD",
+    exchangeRate: 0.019,
+    costs: {
+      graduation: { tuition: 30000, living: 14000 },
+      masters: { tuition: 38000, living: 16000 },
+      phd: { tuition: 42000, living: 18000 }
+    }
+  },
+  germany: {
+    name: "Germany",
+    currency: "EUR",
+    exchangeRate: 0.011,
+    costs: {
+      graduation: { tuition: 15000, living: 10000 },
+      masters: { tuition: 20000, living: 12000 },
+      phd: { tuition: 25000, living: 14000 }
+    }
+  },
+  singapore: {
+    name: "Singapore",
+    currency: "SGD",
+    exchangeRate: 0.016,
+    costs: {
+      graduation: { tuition: 32000, living: 15000 },
+      masters: { tuition: 40000, living: 18000 },
+      phd: { tuition: 45000, living: 20000 }
+    }
+  }
+};
+
+const degrees = [
+  "Computer Science",
+  "Business Administration",
+  "Medicine",
+  "Engineering",
+  "Law",
+  "Psychology",
+  "Economics",
+  "Data Science",
+  "Design",
+  "Biology"
+];
+
+export default function Home() {
+  const [educationLevel, setEducationLevel] = useState("graduation");
+  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [degree, setDegree] = useState("");
+  const [country, setCountry] = useState("usa");
+  const [showResults, setShowResults] = useState(false);
+  const [currencyToggle, setCurrencyToggle] = useState("INR");
+  const [results, setResults] = useState<any>(null);
+
+  const calculateAge = (dob: string) => {
+    const birthDate = new Date(dob);
+    const today = new Date();
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const monthDiff =
+      today.getMonth() - birthDate.getMonth();
+    if (
+      monthDiff < 0 ||
+      (monthDiff === 0 && today.getDate() < birthDate.getDate())
+    ) {
+      age--;
+    }
+    return age;
+  };
+
+  const calculateCosts = () => {
+    if (!dateOfBirth || !degree) {
+      alert("Please fill all fields");
+      return;
+    }
+
+    const age = calculateAge(dateOfBirth);
+    let yearsUntilStudy = 0;
+
+    if (educationLevel === "graduation") yearsUntilStudy = Math.max(0, 18 - age);
+    if (educationLevel === "masters") yearsUntilStudy = Math.max(0, 22 - age);
+    if (educationLevel === "phd") yearsUntilStudy = Math.max(0, 24 - age);
+
+    const inflationRate = 0.06;
+    const countryData = countries[country];
+    const baseCosts = countryData.costs[educationLevel as keyof typeof countryData.costs];
+
+    const futureTuition = baseCosts.tuition * Math.pow(1 + inflationRate, yearsUntilStudy);
+    const futureLiving = baseCosts.living * Math.pow(1 + inflationRate, yearsUntilStudy);
+    const totalCost = futureTuition + futureLiving;
+
+    const chartData: any[] = [];
+    const currentYear = new Date().getFullYear();
+    for (let i = 0; i <= yearsUntilStudy; i++) {
+      const yearCost = (baseCosts.tuition + baseCosts.living) * Math.pow(1 + inflationRate, i);
+      chartData.push({ year: currentYear + i, cost: yearCost });
+    }
+
+    setResults({
+      tuition: futureTuition,
+      living: futureLiving,
+      total: totalCost,
+      chartData,
+      targetYear: currentYear + yearsUntilStudy
+    });
+
+    setShowResults(true);
+  };
+
+  const formatCurrency = (amount: number) => {
+    if (currencyToggle === "INR") {
+      return `₹${amount.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
+    } else {
+      const converted = amount * countries[country].exchangeRate;
+      return `${countries[country].currency} ${converted.toLocaleString("en-US", {
+        maximumFractionDigits: 0
+      })}`;
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#060424] text-white">
+      <div className="container mx-auto px-4 py-12 max-w-6xl">
+        <div className="text-center mb-12">
+          <h1 className="text-4xl font-bold mb-2">College Cost Calculator</h1>
+          <p className="text-purple-300">Plan your child's education with accurate future cost projections</p>
+        </div>
+
+        {/* Input Box */}
+        <div className="bg-[#0a0836] rounded-2xl p-8 shadow-2xl border border-purple-900/20 mb-8">
+          <div className="grid md:grid-cols-2 gap-6 mb-8">
+            {/* Education Level */}
+            <div>
+              <label className="block text-sm font-medium mb-2 text-purple-300">
+                Education Level (Target)
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {["graduation", "masters", "phd"].map((level) => (
+                  <button
+                    key={level}
+                    onClick={() => setEducationLevel(level)}
+                    className={`py-3 px-4 rounded-lg font-medium transition-all cursor-pointer ${
+                      educationLevel === level
+                        ? "bg-gradient-to-r from-purple-600 to-pink-600 text-white"
+                        : "bg-[#131144] text-gray-400 hover:bg-[#1a1557]"
+                    }`}
+                  >
+                    {level === "graduation"
+                      ? "Graduation"
+                      : level === "masters"
+                      ? "Masters"
+                      : "PhD"}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* DOB */}
+            <div>
+              <label className="block text-sm font-medium mb-2 text-purple-300">
+                Child's Date of Birth
+              </label>
+              <input
+                type="date"
+                value={dateOfBirth}
+                onChange={(e) => setDateOfBirth(e.target.value)}
+                className="w-full px-4 py-3 bg-[#131144] border border-purple-900/30 rounded-lg text-white"
+              />
+            </div>
+
+            {/* Degree */}
+            <div>
+              <label className="block text-sm font-medium mb-2 text-purple-300">
+                Select Preferred Degree
+              </label>
+              <select
+                value={degree}
+                onChange={(e) => setDegree(e.target.value)}
+                className="w-full px-4 py-3 bg-[#131144] border border-purple-900/30 rounded-lg text-white"
+              >
+                <option value="">Choose a degree</option>
+                {degrees.map((deg) => (
+                  <option key={deg} value={deg}>{deg}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Country */}
+            <div>
+              <label className="block text-sm font-medium mb-2 text-purple-300">
+                Select Preferred Country
+              </label>
+              <select
+                value={country}
+                onChange={(e) => setCountry(e.target.value)}
+                className="w-full px-4 py-3 bg-[#131144] border border-purple-900/30 rounded-lg text-white"
+              >
+                {Object.entries(countries).map(([key, data]) => (
+                  <option key={key} value={key}>{data.name}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <button
+            onClick={calculateCosts}
+            className="w-full py-4 bg-gradient-to-r from-purple-600 to-pink-600 rounded-lg font-semibold text-lg cursor-pointer"
+          >
+            Calculate Now
+          </button>
+        </div>
+
+        {/* Results */}
+        {showResults && results && (
+          <div className="bg-[#0a0836] rounded-2xl p-8 shadow-2xl border border-purple-900/20">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold text-purple-300">
+                Projected Education Cost
+              </h2>
+
+              {/* Currency Toggle */}
+              <div className="flex items-center gap-3 bg-[#131144] rounded-full p-1">
+                {["INR", "FOREIGN"].map((cur) => (
+                  <button
+                    key={cur}
+                    onClick={() => setCurrencyToggle(cur === "INR" ? "INR" : "FOREIGN")}
+                    className={`px-6 py-2 rounded-full font-medium transition-all cursor-pointer ${
+                      currencyToggle === cur ? "bg-purple-600 text-white" : "text-purple-300"
+                    }`}
+                  >
+                    {cur === "INR" ? "₹ INR" : countries[country].currency}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Cost Summary */}
+            <div className="grid md:grid-cols-3 gap-6 text-center mb-8">
+              <div className="p-6 bg-[#131144] rounded-xl">
+                <h3 className="text-lg text-purple-300 mb-1">Tuition</h3>
+                <p className="text-2xl font-bold">{formatCurrency(results.tuition)}</p>
+              </div>
+              <div className="p-6 bg-[#131144] rounded-xl">
+                <h3 className="text-lg text-purple-300 mb-1">Living</h3>
+                <p className="text-2xl font-bold">{formatCurrency(results.living)}</p>
+              </div>
+              <div className="p-6 bg-[#131144] rounded-xl">
+                <h3 className="text-lg text-purple-300 mb-1">Total</h3>
+                <p className="text-2xl font-bold">{formatCurrency(results.total)}</p>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
